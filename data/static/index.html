@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>RGB Lights</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/phone.css">
+  <script src="/static/auth.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="window" id="window">
+  <header class="titlebar" id="app-header">
+    <div class="titlebar-lead" aria-hidden="true"></div>
+    <h1 class="title">RGB Lights</h1>
+    <div class="status" id="status" data-state="disconnected" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Starting...</span><span id="status-px" class="status-px"></span>
+    </div>
+  </header>
+  <nav class="toolbar" id="toolbar" aria-label="Sections">
+    <div class="segmented tabs" role="tablist" aria-label="Sections" id="tab-list">
+      <button type="button" role="tab" id="tab-solid" data-tab="solid" aria-controls="panel-solid" aria-selected="true" title="Solid Color (⌘1)"><span class="tab-icon" aria-hidden="true"></span>Solid Color</button>
+      <button type="button" role="tab" id="tab-effects" data-tab="effects" aria-controls="panel-effects" aria-selected="false" tabindex="-1" title="Effects (⌘2)"><span class="tab-icon" aria-hidden="true"></span>Effects</button>
+      <button type="button" role="tab" id="tab-pattern" data-tab="pattern" aria-controls="panel-pattern" aria-selected="false" tabindex="-1" title="Pattern Designer (⌘3)"><span class="tab-icon" aria-hidden="true"></span>Pattern Designer</button>
+      <button type="button" role="tab" id="tab-routines" data-tab="routines" aria-controls="panel-routines" aria-selected="false" tabindex="-1" title="Routines (⌘4)"><span class="tab-icon" aria-hidden="true"></span>Routines</button>
+      <button type="button" role="tab" id="tab-experimental" data-tab="experimental" aria-controls="panel-experimental" aria-selected="false" tabindex="-1" title="Experimental (⌘5)"><span class="tab-icon" aria-hidden="true"></span>Experimental</button>
+    </div>
+  </nav>
+  <div id="banner" class="banner" hidden></div>
+  <div id="device-warning" class="notice" role="status" hidden></div>
+
+  <div class="body">
+  <aside class="sidebar" id="sidebar" aria-label="Strip and output">
+    <section class="side-group" aria-labelledby="side-strip">
+      <h3 id="side-strip">Strip</h3>
+      <div class="side-row">
+        <label for="strip-px">Length</label>
+        <span class="side-value"><input id="strip-px" class="bare-num" type="number" min="1" max="7650" value="72" aria-describedby="strip-note"> lights</span>
+      </div>
+      <div class="side-row side-sub">
+        <span class="side-note" id="strip-note"></span>
+        <button id="strip-save" type="button" class="btn small" hidden>Save</button>
+      </div>
+      <div class="side-row">
+        <label for="vivid">Vivid colors</label>
+        <input type="checkbox" role="switch" class="switch" id="vivid" checked aria-describedby="vivid-note">
+      </div>
+      <p class="sr-only" id="vivid-note"></p>
+      <div class="side-row power-row">
+        <span id="power-label">Power</span>
+        <span class="segmented power-big" role="group" aria-labelledby="power-label" data-power="unknown" title="Shows the last power command the ESP32 sent. The lights do not report their power back.">
+          <button id="power-on" type="button" aria-pressed="false">On</button><button id="power-off" type="button" aria-pressed="false">Off</button>
+        </span>
+      </div>
+    </section>
+    <label class="mslider" for="brightness">
+      <span class="mslider-row">Brightness <output id="brightness-out" aria-live="polite">100%</output></span>
+      <input id="brightness" type="range" min="0" max="100" value="100" aria-label="Brightness percent">
+    </label>
+    <label class="mslider" for="speed">
+      <span class="mslider-row">Effect speed <output id="speed-out">50</output></span>
+      <input id="speed" type="range" min="0" max="100" value="50" aria-label="Effect speed">
+    </label>
+    <div class="side-spacer"></div>
+  </aside>
+
+  <div class="app-shell" id="app-shell">
+  <main class="panels" id="panels">
+    <div role="tabpanel" id="panel-solid" class="tab-panel" aria-labelledby="tab-solid" data-tab="solid">
+      <div class="panel-head">
+        <div><h2>Solid Color</h2><p class="lede">One color on every light. It applies as you pick.</p></div>
+        <button id="save-color" type="button" class="btn">Save as routine</button>
+      </div>
+      <section class="card" id="basics">
+        <div class="solid-row">
+          <label class="color-well big" title="Pick a color"><input id="color" type="color" value="#ff8800" aria-label="Solid color"></label>
+          <span class="ctools" id="ct-color" data-name="Solid color"></span>
+        </div>
+      </section>
+    </div>
+
+    <div role="tabpanel" id="panel-effects" class="tab-panel" aria-labelledby="tab-effects" data-tab="effects" hidden>
+      <div class="panel-head">
+        <div><h2>Effects</h2><p class="lede">Pick a variation — it applies right away. Previews show a close-up of the Ecoeve pucks.</p></div>
+        <div class="head-actions">
+          <span class="fx-now" id="effect-now" aria-live="polite">Active: <strong id="effect-current">none</strong></span>
+          <button id="save-effect" type="button" class="btn" disabled>Save as routine</button>
+        </div>
+      </div>
+      <div id="effect-families" class="fx-families" aria-label="Effect families"></div>
+    </div>
+
+    <div role="tabpanel" id="panel-pattern" class="tab-panel" aria-labelledby="tab-pattern" data-tab="pattern" hidden>
+      <div class="panel-head">
+        <div><h2>Pattern Designer</h2><p class="lede" id="pd-lede">Paint the connected LED string. Each puck is one addressable RGB+IC node.</p></div>
+      </div>
+      <section class="card pd-stage" id="pattern-card">
+        <div class="pd-label">
+          <strong id="pd-title">Strip preview</strong>
+          <span id="pd-info" class="muted"></span>
+        </div>
+        <div class="strip-wrap" id="strip-wrap">
+          <canvas id="preview" width="960" height="120" tabindex="0" role="application"
+            aria-roledescription="LED strip painter" aria-label="Strip preview and painter. Arrow keys move, Space paints, B F G E I pick a tool."
+            aria-describedby="pd-cursor-note"></canvas>
+        </div>
+        <p class="sr-only" id="pd-cursor-note" aria-live="polite"></p>
+        <div class="tools" role="toolbar" aria-label="Paint tools" id="pd-tools">
+          <button type="button" class="tool" id="tool-brush" data-tool="brush" aria-pressed="true" title="Brush (B)" aria-label="Brush"><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="tool-fill" data-tool="fill" aria-pressed="false" title="Fill (F)" aria-label="Fill"><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="tool-gradient" data-tool="gradient" aria-pressed="false" title="Gradient (G): drag from one light to another" aria-label="Gradient"><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="tool-eraser" data-tool="eraser" aria-pressed="false" title="Eraser (E): sets lights dark" aria-label="Eraser"><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="tool-eyedropper" data-tool="eyedropper" aria-pressed="false" title="Eyedropper (I, or Option-click)" aria-label="Eyedropper"><span class="ico" aria-hidden="true"></span></button>
+          <label class="color-well" title="Brush color"><input id="paint" type="color" value="#ff8a00" aria-label="Brush color"></label>
+          <label class="color-well end" id="paint2-well" title="Gradient end color"><input id="paint2" type="color" value="#2b7bff" aria-label="Gradient end color"></label>
+          <div class="popover-host">
+            <button type="button" class="tool small" id="paint-more" aria-expanded="false" aria-controls="paint-pop" title="Swatches and hex" aria-label="Brush color swatches and hex"><span class="ico" aria-hidden="true"></span></button>
+            <div class="popover" id="paint-pop" role="dialog" aria-label="Brush color" hidden>
+              <span class="ctools" id="ct-paint" data-name="Paint"></span>
+            </div>
+          </div>
+          <label class="size" title="Brush size ([ and ])">Size
+            <input id="brush-size" type="range" min="1" max="9" value="3" aria-label="Brush size in lights"><output id="brush-size-out">3</output></label>
+          <span class="tool-sep" aria-hidden="true"></span>
+          <button type="button" class="tool" id="pd-undo" title="Undo (⌘Z)" aria-label="Undo" disabled><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="pd-redo" title="Redo (⇧⌘Z)" aria-label="Redo" disabled><span class="ico" aria-hidden="true"></span></button>
+          <button type="button" class="tool" id="pd-clear" title="Clear: all lights dark" aria-label="Clear"><span class="ico" aria-hidden="true"></span></button>
+          <span class="grow"></span>
+          <button id="save-pattern" type="button" class="btn">Save as routine</button>
+          <button id="send-pattern" type="button" class="btn primary">Send pattern</button>
+        </div>
+        <div class="pd-meta">
+          <label class="inline">Mode <select id="mode"></select></label>
+          <label class="inline">Gradient <select id="gradient"></select></label>
+          <label class="mslider inline-slider" for="pspeed">
+            <span class="mslider-row">Speed <output id="pspeed-out">50</output></span>
+            <input id="pspeed" type="range" min="0" max="100" value="50" aria-label="Pattern speed"></label>
+          <span class="grow"></span>
+          <label class="inline switch-label" title="Animate the strip in the selected mode (off: show the colors as painted)">
+            <input type="checkbox" role="switch" class="switch" id="pd-animate" checked> Preview</label>
+          <label class="inline switch-label" title="Send the pattern while you paint (throttled; the final stroke is always sent)">
+            <input type="checkbox" role="switch" class="switch" id="live-send"> Live</label>
+        </div>
+        <p class="muted small" id="mode-note" aria-live="polite"></p>
+        <p class="muted small" id="pattern-note"></p>
+      </section>
+
+      <details id="pd-advanced" class="disclosure card">
+        <summary>Pattern slots, presets and layout</summary>
+        <div class="row">
+          <label class="mslider grow">
+            <span class="mslider-row">Colors in the repeat <output id="count-out">10</output></span>
+            <input id="count" type="range" min="10" max="30" value="10" aria-label="Colors in the repeat"></label>
+          <label class="inline">Rows <select id="strip-rows" aria-label="Rows in the strip preview"></select></label>
+        </div>
+        <div id="cells" class="cells"></div>
+        <div class="row"><span class="muted">Selected slot</span>
+          <span class="ctools" id="ct-cells" data-name="Pattern light"></span></div>
+        <div class="row">
+          <span class="muted">Presets</span>
+          <button id="fill" type="button" class="btn small">Fill all</button>
+          <button id="rainbow" type="button" class="btn small">Rainbow</button>
+          <button id="alternate" type="button" class="btn small">Two-tone</button>
+          <button id="random" type="button" class="btn small">Random</button>
+        </div>
+      <details id="frozen" class="disclosure">
+        <summary>Frozen sections</summary>
+        <div class="row">
+          <span class="muted">Colors</span>
+          <span id="frozen-colors" class="inline"></span>
+          <button id="frozen-add" type="button" class="ghost small" aria-label="Add a section color">+</button>
+          <button id="frozen-remove" type="button" class="ghost small" aria-label="Remove a section color">−</button>
+        </div>
+        <div class="row"><span class="muted">Selected section color</span>
+          <span class="ctools" id="ct-frozen" data-name="Section color"></span></div>
+        <div class="row">
+          <label class="inline">Lit slots <input id="frozen-lit" type="number" min="1" max="30" value="3"></label>
+          <label class="inline">Dark slots <input id="frozen-dark" type="number" min="0" max="29" value="2"></label>
+          <button id="frozen-build" type="button" class="small">Build</button>
+        </div>
+        <p class="muted" id="frozen-result" aria-live="polite"></p>
+        <p class="muted">Static pattern: each color lit for "Lit slots", then black (off) for "Dark slots".
+          The pattern holds 10-30 slots, so long settings are shortened to fit.
+          The controller repeats the pattern evenly down the whole strip, so these are
+          evenly spaced repeating sections, not true zones you can place.</p>
+        <h3 class="sub">Per-light editor</h3>
+        <div class="row">
+          <label class="inline">Grid size <select id="grid-n" aria-label="Grid size (lights per repeat)"></select> lights</label>
+          <span class="muted" id="grid-fit"></span>
+        </div>
+        <div class="row">
+          <label class="inline"><input type="radio" name="brush" id="brush-color" value="color" checked> Color
+            <input id="grid-paint" type="color" value="#ff0000" aria-label="Brush color"></label>
+          <span class="ctools" id="ct-grid" data-name="Brush"></span>
+          <label class="inline"><input type="radio" name="brush" id="brush-dark" value="dark"> Dark (off)</label>
+          <button id="grid-fill" type="button" class="ghost small">Fill all</button>
+          <button id="grid-clear" type="button" class="ghost small">All dark</button>
+        </div>
+        <div id="grid" class="grid30" role="group" aria-label="Lights in one repeat"></div>
+        <p class="muted" id="grid-note"></p>
+      </details>
+        <div class="row experimental" title="Experimental: sends a lower repeat count (SC) than the strip needs, to test whether the controller turns off the lights past SC × colors. Off = normal.">
+          <label class="inline"><input type="checkbox" id="limit-on"> Limit repeats <span class="tag">experimental</span></label>
+          <label class="inline">Repeats (SC) <input id="limit-sc" type="number" min="1" value="1" disabled></label>
+          <span class="muted" id="limit-note"></span>
+        </div>
+      </details>
+    </div>
+
+    <div role="tabpanel" id="panel-routines" class="tab-panel" aria-labelledby="tab-routines" data-tab="routines" hidden>
+      <div class="panel-head"><div><h2>Routines</h2><p class="lede">Saved looks, and the schedule that runs them.</p></div></div>
+<section class="card" id="routines-card">
+      <h2>Routines</h2>
+      <p class="muted warn" id="routines-warning" hidden></p>
+      <p class="muted" id="routines-empty">No routines yet. Use “Save as routine” on any tab.</p>
+      <ul id="routines" class="routines inset-list"></ul>
+    </section>
+<section class="card" id="schedule-card">
+      <h2>Schedule</h2>
+      <p class="muted warn" id="sched-released" hidden></p>
+      <p class="muted warn" id="sched-warning" hidden></p>
+      <p class="muted" id="sched-sun"></p>
+      <details id="loc-box" class="disclosure">
+        <summary>Location</summary>
+      <div class="row">
+        <label class="inline">Location <input id="loc-name" maxlength="60" aria-label="Location name" placeholder="Name"></label>
+        <label class="inline">Lat <input id="loc-lat" type="number" step="0.001" min="-90" max="90"></label>
+        <label class="inline">Lon <input id="loc-lon" type="number" step="0.001" min="-180" max="180"></label>
+        <button id="loc-save" type="button" class="ghost small">Save location</button>
+      </div>
+      </details>
+      <p class="muted" id="steps-empty">No steps yet. Add one below.</p>
+      <ul id="steps" class="routines inset-list"></ul>
+      <details id="step-box" class="disclosure">
+        <summary id="step-box-title">Add a step</summary>
+        <div class="row">
+          <label class="inline">Name <input id="st-name" maxlength="40" placeholder="optional"></label>
+        </div>
+        <div class="row">
+          <label class="inline">When <select id="st-type">
+            <option value="time">At a time</option><option value="sunset">Sunset</option><option value="sunrise">Sunrise</option>
+          </select></label>
+          <label class="inline" id="st-time-box"><input id="st-time" type="time" value="18:00" aria-label="Time"></label>
+          <label class="inline" id="st-offset-box" hidden><input id="st-offset" type="number" min="-720" max="720" value="0" aria-label="Offset in minutes"> min
+            <span class="muted">(− before, + after)</span></label>
+        </div>
+        <div class="row" id="st-days" role="group" aria-label="Days">
+          <label class="inline"><input type="checkbox" class="st-day" value="0" checked>Mon</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="1" checked>Tue</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="2" checked>Wed</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="3" checked>Thu</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="4" checked>Fri</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="5" checked>Sat</label>
+          <label class="inline"><input type="checkbox" class="st-day" value="6" checked>Sun</label>
+          <button type="button" class="ghost small" id="st-every">Every day</button>
+          <button type="button" class="ghost small" id="st-weekdays">Weekdays</button>
+          <button type="button" class="ghost small" id="st-weekends">Weekends</button>
+        </div>
+        <div class="row">
+          <label class="inline">Do <select id="st-action"></select></label>
+          <label class="inline"><input type="checkbox" id="st-bright-on"> then brightness
+            <input id="st-bright" type="number" min="0" max="100" value="60" disabled aria-label="Step brightness percent">%</label>
+        </div>
+        <div class="row">
+          <button id="st-save" type="button">Add step</button>
+          <button id="st-cancel" type="button" class="ghost small" hidden>Cancel edit</button>
+          <span class="error" id="st-error"></span>
+        </div>
+      </details>
+      <h3 class="sub">Recent runs</h3>
+      <p class="muted" id="history-empty">Nothing has run yet.</p>
+      <ul id="sched-history" class="history"></ul>
+    </section>
+    </div>
+
+    <div role="tabpanel" id="panel-experimental" class="tab-panel" aria-labelledby="tab-experimental" data-tab="experimental" hidden>
+      <div class="panel-head"><div><h2>Experimental</h2><p class="lede">Features that work around the controller. Expect rough edges.</p></div></div>
+<section class="card" id="device-card">
+      <h2>Device</h2>
+      <p class="muted">Restart the ESP32, or install a firmware file over Wi-Fi.</p>
+      <p><a href="/pair">Pair a Bluetooth controller</a> · <a href="/wifi">Wi-Fi setup</a></p>
+      <div class="device-actions">
+        <button type="button" class="btn device-reboot" id="device-reboot">Reboot ESP32</button>
+        <span class="muted device-note" id="reboot-note" aria-live="polite"></span>
+      </div>
+      <div class="ota-box">
+        <label class="ota-label" for="ota-password">Update password</label>
+        <input id="ota-password" type="password" autocomplete="off" placeholder="BRIDGE_OTA_PASSWORD">
+        <p class="muted device-note">Firmware and web page updates need the access token and this update password.</p>
+        <label class="ota-label" for="ota-file">Firmware file</label>
+        <input id="ota-file" type="file" accept=".bin,application/octet-stream">
+        <button type="button" class="btn primary" id="ota-upload">Upload and update</button>
+        <progress id="ota-progress" max="100" value="0" hidden aria-label="Upload progress"></progress>
+        <p class="muted device-note" id="ota-note" aria-live="polite">Only works from your home Wi-Fi. The ESP32 checks the file, then restarts into it. If the new firmware does not start properly, it goes back to this one.</p>
+      </div>
+      <div class="ota-box" id="page-box">
+        <label class="ota-label" for="page-file">Web page file</label>
+        <input id="page-file" type="file" accept=".bin,application/octet-stream">
+        <button type="button" class="btn primary" id="page-upload">Upload and update page</button>
+        <progress id="page-progress" max="100" value="0" hidden aria-label="Web page upload progress"></progress>
+        <p class="muted device-note" id="page-note" aria-live="polite">Installs a web page image (.bin, exactly 3,456 KB) over Wi-Fi. Only works from your home Wi-Fi. Your saved settings, routines and schedule are kept, and the ESP32 restarts when it finishes. If the new page cannot be installed, the previous page is restored.</p>
+      </div>
+</section>
+<section class="card" id="connlog-card">
+      <h2>Connection log</h2>
+      <p class="muted">Bluetooth events recorded by the ESP32: starts, connects, drops, failed connection attempts, failed writes and dropped commands. Kept in the ESP32's memory only, so it clears when the ESP32 restarts. The first line after a restart shows why it started.</p>
+      <div class="connlog-actions">
+        <button type="button" class="btn" id="connlog-refresh">Refresh</button>
+        <span class="muted device-note" id="connlog-note" aria-live="polite"></span>
+      </div>
+      <div class="connlog-wrap">
+        <table class="connlog" id="connlog-table" aria-label="Connection log, newest first">
+          <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Details</th></tr></thead>
+          <tbody id="connlog-body"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="connlog-empty" hidden>No events recorded yet.</p>
+</section>
+<section class="card" id="twinkle-card">
+      <h2>Twinkle <span class="tag">experimental</span></h2>
+      <p class="muted">The server re-uploads a static pattern every interval, dimming or flashing a random set of
+        lights. The pattern repeats every <strong id="tw-n-note">24</strong> lights down the strip
+        (<span id="tw-fit"></span>). Any other command, a routine, Release or Off stops it.</p>
+      <div class="row">
+        <span class="muted">Base colors</span>
+        <span id="tw-colors" class="inline"></span>
+        <button id="tw-add" type="button" class="ghost small" aria-label="Add a base color">+</button>
+        <button id="tw-remove" type="button" class="ghost small" aria-label="Remove a base color">−</button>
+        <span class="muted">spread evenly across the lights</span>
+      </div>
+      <div class="row"><span class="muted">Selected base color</span>
+        <span class="ctools" id="ct-twbase" data-name="Base color"></span></div>
+      <div class="row">
+        <label class="inline">Lights per repeat <select id="tw-n" aria-label="Lights per repeat"></select></label>
+        <span id="tw-strip" class="strip wide" aria-hidden="true"></span>
+      </div>
+      <div class="row">
+        <span class="muted">Twinkle by</span>
+        <label class="inline"><input type="radio" name="tw-effect" id="tw-dim" value="dim" checked> dimming to
+          <input id="tw-dim-level" type="number" min="0" max="100" value="0" aria-label="Dim level percent">%</label>
+        <label class="inline"><input type="radio" name="tw-effect" id="tw-flash" value="flash"> flashing to
+          <input id="tw-flash-color" type="color" value="#ffffff" aria-label="Twinkle color"></label>
+        <span class="ctools" id="ct-twflash" data-name="Twinkle color"></span>
+        <span class="muted">(0% = black)</span>
+      </div>
+      <div class="row">
+        <label class="slider grow">Lights twinkling <output id="tw-fraction-out">20%</output>
+          <input id="tw-fraction" type="range" min="5" max="90" value="20"></label>
+        <label class="inline">Every <input id="tw-interval" type="number" min="0.1" max="60" step="0.05" value="1.5"> s</label>
+        <span class="muted" id="tw-min"></span>
+      </div>
+      <details id="tw-advanced" class="disclosure">
+        <summary>Advanced: per-light</summary>
+        <label class="inline"><input type="checkbox" id="tw-use-grid"> Use the per-light editor's lights as the
+          base colors (Pattern designer → Frozen sections → Per-light editor)</label>
+        <p class="muted" id="tw-grid-note"></p>
+      </details>
+      <div class="row">
+        <button id="tw-start" type="button">Start twinkle</button>
+        <button id="tw-stop" type="button" class="ghost">Stop</button>
+        <button id="tw-save" type="button" class="ghost small">Save as routine</button>
+        <span class="muted" id="tw-status" aria-live="polite">Stopped</span>
+      </div>
+    </section>
+      <section class="card" id="app-card">
+        <h2>App</h2>
+        <div class="row">
+          <label class="inline" title="When the lights first connect, restore the last look you sent (unless a schedule step is current).">
+            <input type="checkbox" role="switch" class="switch" id="restore-last" checked> Restore last state on launch</label>
+          <span class="muted" id="restore-last-note" aria-live="polite"></span>
+        </div>
+        <div class="row">
+          <label class="inline">Appearance <select id="appearance" aria-label="Appearance">
+            <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <span class="muted">Follows your device setting unless you pick one.</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="action-bar" data-chrome="action-bar">
+    <div class="action-meta">
+      <p id="action-status" class="action-status" aria-live="polite">Starting…</p>
+      <div class="action-link">
+        <span id="ble-help" class="ble-help" hidden>
+          <strong id="ble-title" class="ble-title"></strong>
+          <button id="ble-open" class="btn small" type="button" hidden>Open Bluetooth Settings</button>
+          <button id="ble-retry" class="btn small" type="button">Try again</button>
+        </span>
+        <span id="release-countdown" class="muted" hidden></span>
+        <span id="sent-look" class="sent-look" title="Colors actually sent to the lights (after Vivid)" hidden></span>
+      </div>
+    </div>
+    <button id="action-send" class="btn primary" type="button">Send</button>
+  </div>
+  </div>
+  </div>
+</div>
+  <dialog id="reboot-dialog" aria-labelledby="reboot-title">
+    <form method="dialog" id="reboot-form">
+      <h3 id="reboot-title">Reboot the ESP32?</h3>
+      <p class="muted">The controller restarts and this page reconnects in a few seconds. The lights keep their current look.</p>
+      <div class="row end">
+        <button value="cancel" type="button" class="ghost" id="reboot-cancel">Cancel</button>
+        <button value="ok" type="submit" id="reboot-ok">Reboot</button>
+      </div>
+    </form>
+  </dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="name-dialog">
+    <form method="dialog" id="name-form">
+      <h3 id="name-title">Save routine</h3>
+      <input id="name-input" maxlength="40" required autocomplete="off" aria-label="Routine name">
+      <label class="inline" id="name-bright-row" hidden><input type="checkbox" id="name-bright" checked>
+        Save brightness <span id="name-bright-val"></span></label>
+      <p class="error" id="name-error"></p>
+      <div class="row end">
+        <button value="cancel" type="button" class="ghost" id="name-cancel">Cancel</button>
+        <button value="ok" type="submit" id="name-ok">Save</button>
+      </div>
+    </form>
+  </dialog>
+<script src="/static/labels.js" defer></script>
+</body>
+</html>

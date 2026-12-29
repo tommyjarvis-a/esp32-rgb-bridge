@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in · RGB Lights</title>
+  <link rel="stylesheet" href="/static/wifi.css">
+  <script src="/static/login.js" defer></script>
+</head>
+<body>
+  <h1>Sign in to RGB Lights</h1>
+  <p>Enter the access token from <code>BRIDGE_API_TOKEN</code> in <code>include/secrets.h</code>.</p>
+  <form id="login-form">
+    <label for="token">Access token</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="login-note" class="status" role="status"></p>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Pair a controller · RGB Lights</title>
+  <link rel="stylesheet" href="/static/wifi.css">
+  <script src="/static/auth.js" defer></script>
+  <script src="/static/pair.js" defer></script>
+</head>
+<body>
+  <h1>Pair a Bluetooth controller</h1>
+  <p>Scan for nearby compatible controllers, pick yours, and the ESP32 saves that choice. Scanning only listens; it does not send commands to any controller.</p>
+  <div class="box" id="paired">Loading saved choice…</div>
+  <button type="button" id="scan">Scan for controllers</button>
+  <p id="scan-note" class="status" role="status"></p>
+  <ul id="results"></ul>
+  <button type="button" id="forget">Forget saved controller</button>
+  <p><a href="/">Back to RGB Lights</a> · <button type="button" id="sign-out">Sign out</button></p>
+</body>
+</html>
